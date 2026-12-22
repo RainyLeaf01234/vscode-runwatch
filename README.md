@@ -2,18 +2,20 @@
 
 VSCode 扩展：程序运行结束时，在状态栏右侧显示耗时（ms）。
 
+## 安装（普通用户）
+
+1. 打开 VSCode 扩展面板，搜索 **RunWatch**，点「安装」
+2. 或在终端执行 `code --install-extension rainleaf.runwatch`
+3. 用 Code Runner 运行时，确认设置里 `code-runner.runInTerminal` 为 `true`（默认的输出面板模式不经过终端，无法捕获）
+
+装好就能用，不用自己构建。CPU 计时用的 `~/.runwatch/rt` 是扩展内置的 Python 脚本，激活时会自动部署，只要本机有 `python3`。
+
+## 功能
+
 - 状态栏只保留一个 RunWatch 条目：正常退出是 `watch` 图标，非零退出码变错误图标
 - 点击图标打开运行记录：按文件名分组，列出每一轮的耗时、时间和退出码
 - 监听终端里每条命令的开始/结束事件（Shell 集成 API，需 VSCode ≥ 1.93）；没有 Shell 集成的终端不计
 - 悬停查看实际耗时、命令与退出码
-
-## 安装
-
-在扩展市场搜 RunWatch，或 `code --install-extension rainleaf.runwatch`。
-
-## 前置
-
-Code Runner 需开启 `code-runner.runInTerminal: true`，默认的输出面板模式不经过终端，无法捕获。
 
 ## 运行记录
 
@@ -43,7 +45,9 @@ C/C++ 示例（跳过重复编译 + CPU 计时）：
 
 注意：同目录同名的 a.c / a.cpp 共用输出文件名 a，编译缓存会互相顶掉。
 
-## 构建
+## 开发与自己打包（普通用户不用看）
+
+改代码或自己打 `.vsix` 时看这里，普通用户装扩展市场版本就行。
 
 ```sh
 npm install
