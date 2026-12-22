@@ -1,0 +1,73 @@
+#!/usr/bin/env python3
+"""RunWatch helper: run a command and report its CPU time (user + sys)."""
+import json
+import os
+import signal
+import sys
+import time
+
+
+def _exit_code(status):
+    if os.WIFEXITED(status):
+        return os.WEXITSTATUS(status)
+    if os.WIFSIGNALED(status):
+        return 128 + os.WTERMSIG(status)
+    return 1
+
+
+def main():
+    argv = sys.argv[1:]
+    if not argv:
+        sys.stderr.write("usage: rt <command> [args...]\n")
+        return 2
+
+    # Parent ignores Ctrl-C/Ctrl-\ while waiting so it can still report the result;
+    # the child resets them to default before exec.
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    signal.signal(signal.SIGQUIT, signal.SIG_IGN)
+    out_dir = os.path.join(os.path.expanduser("~"), ".runwatch")
+    start = time.time()
+    pid = os.fork()
+    if pid == 0:
+        for sig in (signal.SIGINT, signal.SIGQUIT, signal.SIGPIPE):
+            signal.signal(sig, signal.SIG_DFL)
+        try:
+            os.execvp(argv[0], argv)
+        except OSError as err:
+            sys.stderr.write("rt: %s: %s\n" % (argv[0], err.strerror))
+            sys.stderr.flush()
+            os._exit(127)
+
+    _, status, usage = os.wait4(pid, 0)
+    end = time.time()
+    code = _exit_code(status)
+    result = {
+        "ppid": os.getppid(),
+        "pid": pid,
+        "exitCode": code,
+        "cpuMs": (usage.ru_utime + usage.ru_stime) * 1000.0,
+        "wallMs": (end - start) * 1000.0,
+        "ts": end,
+    }
+    try:
+        os.makedirs(out_dir, exist_ok=True)
+        path = os.path.join(out_dir, "result-%d.json" % os.getppid())
+        tmp = path + ".tmp"
+        with open(tmp, "w") as fh:
+            json.dump(result, fh)
+        os.replace(tmp, path)
+    except OSError:
+        pass
+
+    if os.WIFSIGNALED(status):
+        sig = os.WTERMSIG(status)
+        try:
+            signal.signal(sig, signal.SIG_DFL)
+        except (OSError, ValueError):
+            pass
+        os.kill(os.getpid(), sig)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())
