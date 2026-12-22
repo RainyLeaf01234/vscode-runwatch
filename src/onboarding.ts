@@ -1,4 +1,4 @@
-const UNSUPPORTED_WINDOWS_SHELLS = new Set(['powershell.exe', 'powershell', 'cmd.exe', 'cmd']);
+const UNSUPPORTED_WINDOWS_SHELLS = new Set(['cmd.exe', 'cmd']);
 
 export function shellBaseName(shellPath: string): string {
   const parts = shellPath.replace(/\\/g, '/').split('/');

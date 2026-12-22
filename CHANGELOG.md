@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.1
+
+- 修正 Windows 首次启动提示：Windows PowerShell 5.1 支持 Shell Integration，只有 cmd 才会提示切换终端
+
 ## 0.4.0
 
 - Windows 原生 CPU 计时：`rt` 用 Job 对象统计整棵进程树，支持 `.exe` 启动器、`.cmd`/`.bat` 包装器和 PowerShell 7 / Git Bash

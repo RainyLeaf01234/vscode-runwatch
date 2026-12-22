@@ -7,11 +7,11 @@ VSCode 扩展：程序运行结束时，在状态栏右侧显示耗时（ms）�
 1. 打开 VSCode 扩展面板，搜索 **RunWatch**，点「安装」
 2. 或在终端执行 `code --install-extension rainleaf.runwatch`
 3. 用 Code Runner 的话，装好 Code Runner 并把设置里的 `code-runner.runInTerminal` 设为 `true`（默认是 false，输出面板模式抓不到）
-4. 终端要支持 Shell 集成（VSCode ≥ 1.93）：Windows 用 PowerShell 7（在终端执行 `winget install --id Microsoft.PowerShell --source winget` 安装，再在命令面板选 `Terminal: Select Default Profile` 切到 PowerShell 7）或 Git Bash，cmd 和自带的 Windows PowerShell 不计时；Linux/macOS 用 bash、zsh、fish 或 pwsh
+4. 终端要支持 Shell 集成（VSCode ≥ 1.93）：Windows 用 PowerShell（自带的 Windows PowerShell 5.1 即可，也可用 PowerShell 7）或 Git Bash，cmd 不计时；Linux/macOS 用 bash、zsh、fish 或 pwsh
 
-装完 PowerShell 7 或切换默认终端后要重开 VS Code。Code Runner 会复用已经开着的终端，运行前先把旧的 “Code” 终端关掉（或在命令面板执行 `Developer: Reload Window` 重载窗口）。
+切换默认终端或改了终端设置后要重开 VS Code。Code Runner 会复用已经开着的终端，运行前先把旧的 “Code” 终端关掉（或在命令面板执行 `Developer: Reload Window` 重载窗口）。
 
-装好就能用，不用自己构建。基础计时不需要 Python，Windows 原生可用，不需要 Linux 模拟器。CPU 计时用的 `~/.runwatch/rt` 是扩展内置的 Python 脚本，激活时自动部署，需要本机有 `python3`（Windows 上为 `python` 或 `py`，见下面 Windows 一节）。Windows 上 pwsh 若提示执行策略不允许，先执行 `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser`。
+装好就能用，不用自己构建。基础计时不需要 Python，Windows 原生可用，不需要 Linux 模拟器。CPU 计时用的 `~/.runwatch/rt` 是扩展内置的 Python 脚本，激活时自动部署，需要本机有 `python3`（Windows 上为 `python` 或 `py`，见下面 Windows 一节）。Windows 上 PowerShell 若提示执行策略不允许，先执行 `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser`。
 
 ## 功能
 
@@ -21,7 +21,7 @@ VSCode 扩展：程序运行结束时，在状态栏右侧显示耗时（ms）�
 - 悬停查看实际耗时、命令与退出码
 - VS Code 自带 C/C++ 扩展的「运行」按钮走调试控制台，不经过集成终端，不计时；Code Runner 没开 `runInTerminal` 时也不计时
 - 没装 Python 时 CPU 计时用不了；`rt` 拿不到 CPU 数据时自动退回墙钟，运行过程中不会弹窗
-- 默认终端是 cmd / Windows PowerShell 5.1，或 Code Runner 没开 `code-runner.runInTerminal`，第一次启动时会弹一次提示告诉你怎么改，之后不再弹
+- 默认终端是 cmd，或 Code Runner 没开 `code-runner.runInTerminal`，第一次启动时会弹一次提示告诉你怎么改，之后不再弹
 
 ## 运行记录
 
@@ -63,7 +63,7 @@ CPU 计时在 Windows 上也是原生的，不用 Linux/WSL。Windows 上 `~/.ru
 
 Git Bash 里如果自己改过 `HOME`、和 Windows 用户目录不一致，`rt` 部署在 Windows 用户目录（`USERPROFILE`）下，`$HOME/.runwatch/rt` 可能找不到；把 HOME 改回去，或用 `$USERPROFILE/.runwatch/rt`。
 
-Windows 同样在命令面板打开用户设置 JSON（`Preferences: Open User Settings (JSON)`，中文是“首选项: 打开用户设置(JSON)”），把下面内容合并进去（PowerShell 7 和 Git Bash 用同一套；`cd $dir` 不用自己加引号，Code Runner 会处理）：
+Windows 同样在命令面板打开用户设置 JSON（`Preferences: Open User Settings (JSON)`，中文是“首选项: 打开用户设置(JSON)”），把下面内容合并进去（Windows PowerShell 5.1、PowerShell 7 和 Git Bash 用同一套；`cd $dir` 不用自己加引号，Code Runner 会处理）：
 
 ```json
 {

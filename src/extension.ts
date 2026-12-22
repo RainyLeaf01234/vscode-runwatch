@@ -85,7 +85,7 @@ function checkOnboarding(context: vscode.ExtensionContext): void {
     promptOnce(context, ONBOARDED_SHELL_KEY, () => {
       void vscode.window
         .showWarningMessage(
-          'RunWatch：Windows PowerShell 5.1 和 cmd 不支持终端 Shell Integration，无法计时。请安装 PowerShell 7 并设为默认终端，或改用 Git Bash。',
+          'RunWatch：cmd 不支持终端 Shell Integration，无法计时。请改用 PowerShell 或 Git Bash 作为默认终端。',
           '选择默认终端'
         )
         .then((choice) => {

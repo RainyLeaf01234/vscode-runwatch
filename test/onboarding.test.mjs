@@ -4,19 +4,24 @@ import onboarding from '../dist/onboarding.js';
 
 const { isUnsupportedWindowsShell } = onboarding;
 
-test('isUnsupportedWindowsShell: Windows 的 cmd 和 Windows PowerShell 5.1 不支持', () => {
+test('isUnsupportedWindowsShell: Windows 的 cmd 不支持', () => {
   assert.equal(isUnsupportedWindowsShell('win32', 'C:\\Windows\\System32\\cmd.exe'), true);
+  assert.equal(isUnsupportedWindowsShell('win32', 'C:/Windows/System32/CMD.EXE'), true);
+  assert.equal(isUnsupportedWindowsShell('win32', 'cmd.exe'), true);
+});
+
+test('isUnsupportedWindowsShell: Windows PowerShell 5.1、PowerShell 7、Git Bash 和非 Windows 不提示', () => {
   assert.equal(
     isUnsupportedWindowsShell(
       'win32',
       'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe'
     ),
-    true
+    false
   );
-  assert.equal(isUnsupportedWindowsShell('win32', 'C:/Windows/System32/WindowsPowerShell/v1.0/POWERSHELL.EXE'), true);
-});
-
-test('isUnsupportedWindowsShell: PowerShell 7、Git Bash 和非 Windows 不提示', () => {
+  assert.equal(
+    isUnsupportedWindowsShell('win32', 'C:/Windows/System32/WindowsPowerShell/v1.0/POWERSHELL.EXE'),
+    false
+  );
   assert.equal(
     isUnsupportedWindowsShell('win32', 'C:\\Program Files\\PowerShell\\7\\pwsh.exe'),
     false
