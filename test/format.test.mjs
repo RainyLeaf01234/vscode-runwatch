@@ -60,3 +60,51 @@ test('formatTooltip: 有 CPU 计时时同时显示 CPU 与实际耗时', () => {
     '运行耗时 3 ms（CPU）\n实际耗时：2910 ms\n命令：./a\n退出码：0'
   );
 });
+
+test('formatClock: 同一天只显示时分秒', () => {
+  const ts = new Date(2026, 11, 22, 15, 52, 3).getTime();
+  const now = new Date(2026, 11, 22, 16, 0, 0).getTime();
+  assert.equal(fmt.formatClock(ts, now), '15:52:03');
+});
+
+test('formatClock: 同一年不同天显示月日和时分秒', () => {
+  const ts = new Date(2026, 11, 21, 9, 5, 0).getTime();
+  const now = new Date(2026, 11, 22, 16, 0, 0).getTime();
+  assert.equal(fmt.formatClock(ts, now), '12-21 09:05:00');
+});
+
+test('formatClock: 跨年显示完整日期', () => {
+  const ts = new Date(2025, 11, 31, 23, 59, 59).getTime();
+  const now = new Date(2026, 0, 1, 0, 0, 1).getTime();
+  assert.equal(fmt.formatClock(ts, now), '2025-12-31 23:59:59');
+});
+
+test('formatHistoryMeta: CPU 计时附带实际耗时', () => {
+  const ts = new Date(2026, 11, 22, 15, 52, 3).getTime();
+  const now = new Date(2026, 11, 22, 16, 0, 0).getTime();
+  assert.equal(
+    fmt.formatHistoryMeta(
+      { ts, durationMs: 3.2, wallMs: 2910.4, cpuMs: 3.2, exitCode: 0 },
+      now
+    ),
+    '15:52:03 · CPU · 实际 2910 ms'
+  );
+});
+
+test('formatHistoryMeta: 无 CPU 时间只显示实际耗时', () => {
+  const ts = new Date(2026, 11, 22, 15, 52, 3).getTime();
+  const now = new Date(2026, 11, 22, 16, 0, 0).getTime();
+  assert.equal(
+    fmt.formatHistoryMeta({ ts, durationMs: 42.4, wallMs: 42.4, exitCode: 0 }, now),
+    '15:52:03 · 实际 42 ms'
+  );
+});
+
+test('formatHistoryMeta: 非零退出码追加退出码', () => {
+  const ts = new Date(2026, 11, 22, 15, 52, 3).getTime();
+  const now = new Date(2026, 11, 22, 16, 0, 0).getTime();
+  assert.equal(
+    fmt.formatHistoryMeta({ ts, durationMs: 12, wallMs: 12, cpuMs: 12, exitCode: 3 }, now),
+    '15:52:03 · CPU · 实际 12 ms · 退出码 3'
+  );
+});

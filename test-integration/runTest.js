@@ -65,6 +65,20 @@ async function run() {
     throw new Error('runwatch API getLastResult missing');
   }
 
+  if (process.env.RUNWATCH_E2E_PHASE === 'empty') {
+    const groups = api.getHistory();
+    if (!Array.isArray(groups) || groups.length !== 0) {
+      throw new Error(
+        `history: expected no records after restart, got ${JSON.stringify(groups)}`
+      );
+    }
+    if (api.getLastResult() !== undefined) {
+      throw new Error('history: last result should not survive restart');
+    }
+    console.log('E2E_EMPTY_OK');
+    return;
+  }
+
   for (const scenario of scenarios) {
     const previous = api.getLastResult();
     await runFile(folder, scenario.file);
@@ -128,6 +142,70 @@ async function run() {
       throw new Error(
         `${scenario.file}: wallMs ${result.wallMs} above expected maximum ${scenario.wallMaxMs}`
       );
+    }
+  }
+
+  verifyHistory(api.getHistory());
+}
+
+function verifyHistory(groups) {
+  if (!Array.isArray(groups)) {
+    throw new Error('history: getHistory() should return an array');
+  }
+  const byFile = new Map(groups.map((g) => [g.file, g.runs]));
+  const expectedCounts = new Map([
+    ['hello_c.c', 2],
+    ['hello_cpp.cpp', 2],
+    ['slow_test.cpp', 2],
+    ['hello_js.js', 1],
+    ['fail.js', 1],
+    ['hello_py.py', 1],
+    ['hello_rb.rb', 1],
+    ['hello_pl.pl', 1],
+    ['hello_swift.swift', 1],
+    ['echo_input.c', 1],
+  ]);
+  if (groups.length !== expectedCounts.size) {
+    throw new Error(
+      `history: expected ${expectedCounts.size} groups, got ${groups.length}: ${groups
+        .map((g) => g.file)
+        .join(', ')}`
+    );
+  }
+  for (const [file, count] of expectedCounts) {
+    const runs = byFile.get(file);
+    if (!runs) {
+      throw new Error(`history: missing group ${file}`);
+    }
+    if (runs.length !== count) {
+      throw new Error(`history: ${file} expected ${count} runs, got ${runs.length}`);
+    }
+    for (let i = 1; i < runs.length; i++) {
+      if (runs[i - 1].ts < runs[i].ts) {
+        throw new Error(`history: ${file} runs should be newest first`);
+      }
+    }
+  }
+  for (const run of byFile.get('hello_c.c')) {
+    if (typeof run.cpuMs !== 'number' || run.durationMs !== run.cpuMs) {
+      throw new Error(`history: hello_c.c run should have CPU time: ${JSON.stringify(run)}`);
+    }
+  }
+  for (const run of byFile.get('slow_test.cpp')) {
+    if (run.exitCode !== 3 || run.wallMs < 780) {
+      throw new Error(`history: bad slow_test.cpp run: ${JSON.stringify(run)}`);
+    }
+  }
+  const pyRun = byFile.get('hello_py.py')[0];
+  if (pyRun.cpuMs !== undefined || pyRun.durationMs !== pyRun.wallMs) {
+    throw new Error(`history: hello_py.py should be wall-clock only: ${JSON.stringify(pyRun)}`);
+  }
+  if (groups[0].file !== 'echo_input.c') {
+    throw new Error(`history: expected newest group echo_input.c, got ${groups[0].file}`);
+  }
+  for (let i = 1; i < groups.length; i++) {
+    if (groups[i - 1].runs[0].ts < groups[i].runs[0].ts) {
+      throw new Error('history: groups should be sorted by latest run');
     }
   }
 }

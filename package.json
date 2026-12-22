@@ -2,7 +2,7 @@
   "name": "runwatch",
   "displayName": "RunWatch",
   "description": "程序运行结束时在状态栏显示耗时（毫秒）",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "rainleaf",
   "license": "MIT",
   "icon": "icon.png",
@@ -33,6 +33,15 @@
   "activationEvents": [
     "onStartupFinished"
   ],
+  "contributes": {
+    "commands": [
+      {
+        "command": "runwatch.showHistory",
+        "title": "显示运行记录",
+        "category": "RunWatch"
+      }
+    ]
+  },
   "main": "./dist/extension.js",
   "scripts": {
     "compile": "tsc -p .",

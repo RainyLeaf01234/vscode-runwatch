@@ -71,23 +71,40 @@ function cleanup() {
   rmSync(base, { recursive: true, force: true });
 }
 
-console.log('[e2e] launching vscode test host...');
-const child = spawn(vscodeBin, args, { stdio: 'inherit' });
-const killer = setTimeout(() => {
-  console.error('[e2e] timeout, killing');
-  child.kill('SIGKILL');
-}, 150000);
+function launchHost(phase) {
+  return new Promise((resolve, reject) => {
+    console.log(`[e2e] launching vscode test host (${phase})...`);
+    const child = spawn(vscodeBin, args, {
+      stdio: 'inherit',
+      env: { ...process.env, RUNWATCH_E2E_PHASE: phase },
+    });
+    const killer = setTimeout(() => {
+      console.error(`[e2e] timeout (${phase}), killing`);
+      child.kill('SIGKILL');
+    }, 150000);
 
-child.on('error', (err) => {
-  clearTimeout(killer);
-  console.error('[e2e] failed to launch vscode:', err.message);
-  cleanup();
-  process.exit(1);
-});
+    child.on('error', (err) => {
+      clearTimeout(killer);
+      reject(new Error(`failed to launch vscode (${phase}): ${err.message}`));
+    });
 
-child.on('exit', (code, signal) => {
-  clearTimeout(killer);
-  console.log(`[e2e] vscode exited code=${code} signal=${signal}`);
+    child.on('exit', (code, signal) => {
+      clearTimeout(killer);
+      console.log(`[e2e] vscode exited (${phase}) code=${code} signal=${signal}`);
+      resolve(code);
+    });
+  });
+}
+
+let exitCode = 1;
+try {
+  exitCode = await launchHost('main');
+  if (exitCode === 0) {
+    exitCode = await launchHost('empty');
+  }
+} catch (err) {
+  console.error('[e2e] ' + err.message);
+} finally {
   cleanup();
-  process.exit(code === 0 ? 0 : 1);
-});
+}
+process.exit(exitCode === 0 ? 0 : 1);
