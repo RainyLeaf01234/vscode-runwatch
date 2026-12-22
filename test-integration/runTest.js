@@ -56,7 +56,7 @@ async function runFile(folder, name) {
 async function run() {
   const folder = vscode.workspace.workspaceFolders[0];
 
-  const ext = vscode.extensions.getExtension('rainyleaf.runwatch');
+  const ext = vscode.extensions.getExtension('rainleaf.runwatch');
   if (!ext) {
     throw new Error('runwatch extension not found');
   }

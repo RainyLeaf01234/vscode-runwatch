@@ -8,7 +8,7 @@ VSCode 扩展：程序运行结束时，在状态栏右侧显示耗时（ms）�
 
 ## 安装
 
-在扩展市场搜 RunWatch，或 `code --install-extension rainyleaf.runwatch`。
+在扩展市场搜 RunWatch，或 `code --install-extension rainleaf.runwatch`。
 
 ## 前置
 

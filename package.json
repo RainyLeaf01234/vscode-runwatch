@@ -3,7 +3,7 @@
   "displayName": "RunWatch",
   "description": "程序运行结束时在状态栏显示耗时（毫秒）",
   "version": "0.2.0",
-  "publisher": "rainyleaf",
+  "publisher": "rainleaf",
   "license": "MIT",
   "icon": "icon.png",
   "repository": {
