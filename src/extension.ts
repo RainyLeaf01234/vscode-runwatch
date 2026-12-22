@@ -1,14 +1,17 @@
-import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { RunTimer } from './timer';
 import { formatHistoryMeta, formatStatusText, formatTooltip, TooltipInfo } from './format';
-import { CpuResult, readCpuResult } from './cpu';
+import { CpuResult } from './cpu';
 import { extractSourceFile, FileHistory, HistoryEntry, RunHistory } from './history';
-import { RUNWATCH_DIR, ensureHelper, resultPath } from './helper';
+import { RUNWATCH_DIR, consumeCpuResult, ensureHelper } from './helper';
+import { isUnsupportedWindowsShell } from './onboarding';
 
 const LEGACY_HISTORY_KEY = 'runwatch.history';
 const SHOW_HISTORY_COMMAND = 'runwatch.showHistory';
+const ONBOARDED_CODE_RUNNER_KEY = 'runwatch.onboarded.codeRunner';
+const ONBOARDED_SHELL_KEY = 'runwatch.onboarded.shell';
+const WAITING_TOOLTIP = 'RunWatch：等待运行命令\n点击查看运行记录';
 
 export interface RunRecord {
   durationMs: number;
@@ -31,24 +34,67 @@ async function readCpuResultForExecution(
   if (startMs === undefined) {
     return undefined;
   }
-  let file: string | undefined;
   try {
     const shellPid = await terminal.processId;
     if (shellPid === undefined) {
       return undefined;
     }
-    file = resultPath(RUNWATCH_DIR, shellPid);
-    return readCpuResult(fs.readFileSync(file, 'utf8'), shellPid, startMs, endMs);
+    return consumeCpuResult(RUNWATCH_DIR, shellPid, startMs, endMs);
   } catch {
     return undefined;
-  } finally {
-    if (file !== undefined) {
-      try {
-        fs.rmSync(file, { force: true });
-      } catch {
-        // 清理失败不影响显示
-      }
-    }
+  }
+}
+
+function promptOnce(
+  context: vscode.ExtensionContext,
+  key: string,
+  action: () => void
+): void {
+  if (context.globalState.get<boolean>(key)) {
+    return;
+  }
+  void Promise.resolve(context.globalState.update(key, true)).catch(() => {
+    // 记录已提示失败不影响主流程
+  });
+  action();
+}
+
+function checkOnboarding(context: vscode.ExtensionContext): void {
+  const codeRunner = vscode.extensions.getExtension('formulahendry.code-runner');
+  const runInTerminal = vscode.workspace
+    .getConfiguration('code-runner')
+    .get<boolean>('runInTerminal');
+  if (codeRunner && runInTerminal !== true) {
+    promptOnce(context, ONBOARDED_CODE_RUNNER_KEY, () => {
+      void vscode.window
+        .showWarningMessage(
+          'RunWatch：Code Runner 默认在“输出”面板运行，需要在集成终端运行才能计时。',
+          '设为 true'
+        )
+        .then((choice) => {
+          if (choice === '设为 true') {
+            return vscode.workspace
+              .getConfiguration('code-runner')
+              .update('runInTerminal', true, vscode.ConfigurationTarget.Global);
+          }
+          return undefined;
+        }, () => undefined);
+    });
+  }
+  if (isUnsupportedWindowsShell(process.platform, vscode.env.shell)) {
+    promptOnce(context, ONBOARDED_SHELL_KEY, () => {
+      void vscode.window
+        .showWarningMessage(
+          'RunWatch：Windows PowerShell 5.1 和 cmd 不支持终端 Shell Integration，无法计时。请安装 PowerShell 7 并设为默认终端，或改用 Git Bash。',
+          '选择默认终端'
+        )
+        .then((choice) => {
+          if (choice === '选择默认终端') {
+            return vscode.commands.executeCommand('workbench.action.terminal.selectDefaultShell');
+          }
+          return undefined;
+        }, () => undefined);
+    });
   }
 }
 
@@ -104,6 +150,10 @@ export function activate(context: vscode.ExtensionContext): RunTimerApi {
   const statusItem = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Right, 100);
   statusItem.name = 'RunWatch';
   statusItem.command = SHOW_HISTORY_COMMAND;
+  statusItem.text = '$(watch)';
+  statusItem.tooltip = WAITING_TOOLTIP;
+  statusItem.show();
+  checkOnboarding(context);
   let lastResult: RunRecord | undefined;
   let updateSeq = 0;
 
@@ -115,30 +165,36 @@ export function activate(context: vscode.ExtensionContext): RunTimerApi {
       timer.start(event.execution);
     }),
     vscode.window.onDidEndTerminalShellExecution(async (event) => {
-      const wallMs = timer.end(event.execution);
-      if (wallMs === undefined) {
+      const eventWallMs = timer.end(event.execution);
+      if (eventWallMs === undefined) {
+        return;
+      }
+      const command = event.execution.commandLine?.value;
+      const file = extractSourceFile(command);
+      if (file === undefined) {
         return;
       }
       const seq = ++updateSeq;
       const endMs = Date.now();
-      const cpu = await readCpuResultForExecution(event.terminal, startEpoch.get(event.execution), endMs);
-      const command = event.execution.commandLine?.value;
-      const durationMs = cpu !== undefined ? cpu.cpuMs : wallMs;
+      const cpu = await readCpuResultForExecution(
+        event.terminal,
+        startEpoch.get(event.execution),
+        endMs
+      );
+      const wallMs = cpu !== undefined ? cpu.wallMs : eventWallMs;
+      const durationMs = cpu !== undefined ? cpu.cpuMs : eventWallMs;
 
-      const file = extractSourceFile(command);
-      if (file !== undefined) {
-        const entry: HistoryEntry = { file, durationMs, wallMs, ts: endMs };
-        if (cpu !== undefined) {
-          entry.cpuMs = cpu.cpuMs;
-        }
-        if (event.exitCode !== undefined) {
-          entry.exitCode = event.exitCode;
-        }
-        if (command !== undefined) {
-          entry.command = command;
-        }
-        history.add(entry);
+      const entry: HistoryEntry = { file, durationMs, wallMs, ts: endMs };
+      if (cpu !== undefined) {
+        entry.cpuMs = cpu.cpuMs;
       }
+      if (event.exitCode !== undefined) {
+        entry.exitCode = event.exitCode;
+      }
+      if (command !== undefined) {
+        entry.command = command;
+      }
+      history.add(entry);
 
       if (seq !== updateSeq) {
         return;

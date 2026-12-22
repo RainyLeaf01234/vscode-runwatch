@@ -12,9 +12,12 @@ const base = mkdtempSync(join(tmpdir(), 'runwatch-e2e-'));
 const workspace = join(base, 'workspace');
 const userData = join(base, 'user-data');
 const extensions = join(base, 'extensions');
+// 隔离测试宿主的 HOME，扩展部署的 rt 与结果文件都落在临时目录，不碰真实 ~/.runwatch
+const testHome = join(base, 'home');
 mkdirSync(workspace, { recursive: true });
 mkdirSync(join(userData, 'User'), { recursive: true });
 mkdirSync(extensions, { recursive: true });
+mkdirSync(testHome, { recursive: true });
 
 // 只挂 Code Runner，避免用户其它扩展干扰测试宿主
 const userExtensions = join(process.env.HOME, '.vscode', 'extensions');
@@ -64,6 +67,7 @@ const args = [
   `--user-data-dir=${userData}`,
   `--extensions-dir=${extensions}`,
   '--disable-workspace-trust',
+  '--use-inmemory-secretstorage',
   workspace,
 ];
 
@@ -76,7 +80,7 @@ function launchHost(phase) {
     console.log(`[e2e] launching vscode test host (${phase})...`);
     const child = spawn(vscodeBin, args, {
       stdio: 'inherit',
-      env: { ...process.env, RUNWATCH_E2E_PHASE: phase },
+      env: { ...process.env, HOME: testHome, USERPROFILE: testHome, RUNWATCH_E2E_PHASE: phase },
     });
     const killer = setTimeout(() => {
       console.error(`[e2e] timeout (${phase}), killing`);
