@@ -2,7 +2,7 @@
   "name": "runwatch",
   "displayName": "RunWatch",
   "description": "程序运行结束时在状态栏显示耗时（毫秒）",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "publisher": "rainleaf",
   "license": "MIT",
   "icon": "icon.png",
