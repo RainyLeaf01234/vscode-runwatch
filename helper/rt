@@ -9,6 +9,23 @@ import sys
 import time
 
 _WIN_CREATE_SUSPENDED = 0x4
+# 崩溃信号不重放给 rt 自身：rt 是 Python 包装进程，被 SIGABRT/SIGSEGV 等杀死
+# 会触发 macOS 的“Python 意外退出”弹窗（还可能产生无用的 core dump）；
+# 正常退出 128+sig 已能把同样的退出码传给 shell。
+_CRASH_SIGNALS = {
+    getattr(signal, name)
+    for name in (
+        "SIGABRT",
+        "SIGBUS",
+        "SIGEMT",
+        "SIGFPE",
+        "SIGILL",
+        "SIGSEGV",
+        "SIGSYS",
+        "SIGTRAP",
+    )
+    if hasattr(signal, name)
+}
 
 
 def _exit_code(status):
@@ -128,11 +145,12 @@ def _run_posix(argv, out_dir):
 
     if os.WIFSIGNALED(status):
         sig = os.WTERMSIG(status)
-        try:
-            signal.signal(sig, signal.SIG_DFL)
-        except (OSError, ValueError):
-            pass
-        os.kill(os.getpid(), sig)
+        if sig not in _CRASH_SIGNALS:
+            try:
+                signal.signal(sig, signal.SIG_DFL)
+            except (OSError, ValueError):
+                pass
+            os.kill(os.getpid(), sig)
     return result["exitCode"]
 
 

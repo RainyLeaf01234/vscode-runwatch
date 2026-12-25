@@ -184,6 +184,26 @@ test('rt (POSIX): 子进程被信号终止时重放信号并记录 128+sig', { s
   }
 });
 
+test('rt (POSIX): 子进程崩溃（SIGABRT）时正常退出 134，不再重放崩溃信号', { skip: IS_WIN }, () => {
+  const home = makeHome();
+  try {
+    const res = runRt(home, [
+      PYTHON,
+      '-c',
+      'import os, signal; os.kill(os.getpid(), signal.SIGABRT)',
+    ]);
+    assert.equal(res.error, undefined, String(res.error));
+    assert.equal(res.signal, null);
+    assert.equal(res.status, 128 + os.constants.signals.SIGABRT);
+    assert.equal(res.stderr, '');
+    const results = readResults(home);
+    assert.equal(results.length, 1);
+    assert.equal(results[0].data.exitCode, 128 + os.constants.signals.SIGABRT);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
 test('rt (POSIX): 转发 SIGTERM，不留孤儿并写出结果', { skip: IS_WIN }, async () => {
   const home = makeHome();
   const pidFile = path.join(home, 'child.pid');
